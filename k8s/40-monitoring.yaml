@@ -1,0 +1,34 @@
+# Operations: a CronJob that probes the app every 5 minutes. Results are
+# visible with:  kubectl -n meridian logs -l job-name --tail=20
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: uptime-check
+  namespace: meridian
+spec:
+  schedule: "*/5 * * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: probe
+              image: curlimages/curl:8.11.1
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  fail=0
+                  for url in http://frontend/healthz http://backend/up; do
+                    code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$url")
+                    echo "$(date -u +%FT%TZ) $url -> $code"
+                    [ "$code" = "200" ] || fail=1
+                  done
+                  exit $fail
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits:   { memory: 32Mi }

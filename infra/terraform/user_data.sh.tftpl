@@ -1,0 +1,7 @@
+#!/bin/bash
+# EC2 user_data: fetch the repo and hand over to the bootstrap script.
+set -e
+apt-get update -y && apt-get install -y git
+rm -rf /tmp/meridian-src
+git clone --depth 1 --branch "${repo_branch}" "${repo_url}" /tmp/meridian-src
+bash /tmp/meridian-src/infra/scripts/bootstrap.sh "${repo_url}" "${repo_branch}" "${public_url}"
