@@ -118,15 +118,29 @@ chown -R 1000:1000 /var/jenkins_home && chmod 600 /var/jenkins_home/.kube/config
 docker build -t meridian-jenkins:latest "$APP_DIR/jenkins"
 docker rm -f jenkins >/dev/null 2>&1 || true
 # Same path inside and outside the container so "docker run -v $WORKSPACE:..." works
+# Secrets reach Jenkins as files in /run/secrets (read by JCasC), not as
+# environment variables, so pipeline steps cannot see them by accident.
+CASC=$SECRETS/casc
+rm -rf "$CASC" && mkdir -p "$CASC"
+while IFS= read -r line; do
+  k=${line%%=*}; v=${line#*=}
+  case "$k" in ""|PUBLIC_URL|JENKINS_URL|REPO_URL|REPO_BRANCH) continue ;; esac
+  printf '%s' "$v" > "$CASC/$k"
+done < "$SECRETS/jenkins.env"
+chown -R 1000:1000 "$CASC" && chmod 0700 "$CASC" && chmod 0400 "$CASC"/*
+envval() { grep "^$1=" "$SECRETS/jenkins.env" | cut -d= -f2-; }
+
 # /opt/meridian/git holds an optional server-side Git repo (push target if
 # GitHub is not used); ALLOW_LOCAL_CHECKOUT lets Jenkins build from it.
 mkdir -p $BASE/git
 docker run -d --name jenkins --restart=always --network host \
   --group-add "$(getent group docker | cut -d: -f3)" \
-  --env-file "$SECRETS/jenkins.env" \
+  -e PUBLIC_URL="$(envval PUBLIC_URL)" -e JENKINS_URL="$(envval JENKINS_URL)" \
+  -e REPO_URL="$(envval REPO_URL)" -e REPO_BRANCH="$(envval REPO_BRANCH)" \
   -e JAVA_OPTS="-Djenkins.install.runSetupWizard=false -Xmx1g -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true" \
   -v /var/jenkins_home:/var/jenkins_home \
   -v $BASE/git:$BASE/git:ro \
+  -v "$CASC":/run/secrets:ro \
   -v /var/run/docker.sock:/var/run/docker.sock \
   meridian-jenkins:latest
 

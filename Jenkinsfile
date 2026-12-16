@@ -82,6 +82,8 @@ pipeline {
     stage('Test') {
       environment {
         COMPOSE = "docker compose -p ${CI_PROJECT} -f docker-compose.yml -f docker-compose.ci.yml"
+        OPENWEATHER_API_KEY = 'mock'   // tests use deterministic mock weather data
+        MAIL_MAILER = 'log'            // never send real e-mail from CI
       }
       steps {
         sh '''

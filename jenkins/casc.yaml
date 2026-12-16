@@ -1,5 +1,5 @@
-# Jenkins Configuration as Code. ${VARS} come from the env file written by
-# infra/scripts/bootstrap.sh (/opt/meridian/secrets/jenkins.env).
+# Jenkins Configuration as Code. Secret ${VARS} are read from files in
+# /run/secrets (written by infra/scripts/bootstrap.sh); URLs come from env vars.
 jenkins:
   systemMessage: "Meridian Weather CI/CD - DevOps course project"
   numExecutors: 2
