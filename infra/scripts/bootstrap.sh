@@ -8,6 +8,11 @@
 # Usage: bootstrap.sh <repo_url> <branch> <public_url>
 # ---------------------------------------------------------------------------
 set -euo pipefail
+# This script updates its own Git checkout, so run from a private copy
+if [ -z "${MERIDIAN_BOOTSTRAP_COPY:-}" ]; then
+  cp "$0" /tmp/meridian-bootstrap.sh
+  MERIDIAN_BOOTSTRAP_COPY=1 exec bash /tmp/meridian-bootstrap.sh "$@"
+fi
 exec > >(tee -a /var/log/meridian-bootstrap.log) 2>&1
 
 REPO_URL="${1:-https://github.com/rizwankhan1144/meridian-weather.git}"

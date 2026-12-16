@@ -169,7 +169,7 @@ GIT_SSH_COMMAND="ssh -i rizwan-key.pem" git push aws devops
 ```bash
 git push origin devops
 ssh -i rizwan-key.pem ubuntu@52.205.53.77 \
-  "sudo bash /opt/meridian/app/infra/scripts/bootstrap.sh \
+  "cp /opt/meridian/app/infra/scripts/bootstrap.sh /tmp/b.sh && sudo bash /tmp/b.sh \
      https://github.com/rizwankhan1144/meridian-weather.git devops http://52.205.53.77"
 ```
 For instant builds, add a GitHub webhook: *Settings → Webhooks →*
@@ -202,7 +202,18 @@ open http://localhost:8080
 
 ---
 
-## 8. Cost & clean-up
+## 8. Findings in the application code (not changed)
+
+- **Verification code leak:** `POST /api/register` returns the user record including
+  `verification_code`, so anyone can verify any e-mail without the inbox. Fix: add
+  `'verification_code'` to `$hidden` in `app/Models/User.php`.
+- **500 instead of 401 without `Accept: application/json`:** protected routes try to redirect
+  to a `login` route that doesn't exist. The React app always sends the header, so users
+  are not affected. Fix: `$middleware->redirectGuestsTo(fn () => null);` in `bootstrap/app.php`.
+- **PHP version:** `composer.lock` pins Symfony 8 packages that need **PHP 8.4**
+  (README says 8.2). The Docker image uses PHP 8.4.
+
+## 9. Cost & clean-up
 
 The EC2 type is free-tier eligible on accounts created after July 2025 (covered by free
 credits). The public IPv4 address costs about $0.005/hour. To stop charges:
