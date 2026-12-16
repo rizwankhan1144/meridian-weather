@@ -58,7 +58,8 @@ usermod -aG docker deployer
 # ---------------------------------------------------------------- 3. Source code
 log "Fetching $REPO_URL ($BRANCH)"
 if [ -d "$APP_DIR/.git" ]; then
-  git -C "$APP_DIR" fetch origin "$BRANCH" && git -C "$APP_DIR" checkout -B "$BRANCH" "origin/$BRANCH"
+  git -C "$APP_DIR" remote set-url origin "$REPO_URL"
+  git -C "$APP_DIR" fetch origin "$BRANCH" && git -C "$APP_DIR" checkout -f -B "$BRANCH" "origin/$BRANCH"
 else
   git clone --branch "$BRANCH" "$REPO_URL" "$APP_DIR"
 fi

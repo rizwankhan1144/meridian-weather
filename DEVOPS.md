@@ -155,21 +155,13 @@ kubectl -n meridian rollout undo deploy/frontend
 
 ## 5. Deploying changes
 
-Jenkins currently builds the `devops` branch from a Git repository on the server
-(`/opt/meridian/git/meridian-weather.git`). Either:
-
-**A. Push straight to the server** (works now):
+Jenkins builds the `devops` branch of
+https://github.com/rizwankhan1144/meridian-weather (checks every 2 minutes):
 ```bash
-git remote add aws ubuntu@52.205.53.77:/opt/meridian/git/meridian-weather.git
-GIT_SSH_COMMAND="ssh -i rizwan-key.pem" git push aws devops
-```
-
-**B. Switch Jenkins to GitHub** (after you push the `devops` branch to GitHub):
-```bash
-git push origin devops
-ssh -i rizwan-key.pem ubuntu@52.205.53.77 \
-  "cp /opt/meridian/app/infra/scripts/bootstrap.sh /tmp/b.sh && sudo bash /tmp/b.sh \
-     https://github.com/rizwankhan1144/meridian-weather.git devops http://52.205.53.77"
+git checkout devops
+# ...edit code...
+git commit -am "My change"
+git push origin devops        # Jenkins picks it up, tests it and deploys it
 ```
 For instant builds, add a GitHub webhook: *Settings → Webhooks →*
 `http://52.205.53.77:8080/github-webhook/` (content type `application/json`).
