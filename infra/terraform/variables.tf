@@ -23,7 +23,7 @@ variable "key_name" {
 }
 
 variable "admin_cidr" {
-  description = "CIDR allowed to reach SSH (22) and Jenkins (8080). Set to your own IP, e.g. 203.0.113.10/32"
+  description = "CIDR allowed to reach Jenkins (8080). Set to your own IP, e.g. 203.0.113.10/32"
   type        = string
   default     = "0.0.0.0/0"
 }

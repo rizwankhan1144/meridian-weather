@@ -10,6 +10,11 @@ data "aws_vpc" "default" {
   default = true
 }
 
+# AWS-managed list of EC2 Instance Connect addresses: browser SSH from the console
+data "aws_ec2_managed_prefix_list" "instance_connect" {
+  name = "com.amazonaws.${var.region}.ec2-instance-connect"
+}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
@@ -44,11 +49,11 @@ resource "aws_security_group" "app" {
     cidr_blocks = [var.admin_cidr]
   }
   ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [var.admin_cidr]
+    description     = "SSH only via EC2 Instance Connect (AWS console)"
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    prefix_list_ids = [data.aws_ec2_managed_prefix_list.instance_connect.id]
   }
   egress {
     description = "All outbound"

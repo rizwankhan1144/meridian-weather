@@ -61,7 +61,7 @@ git push ─► Jenkins (polls every 2 min / GitHub webhook)
 | **Virtualization / hypervisors** | EC2 instances are VMs on the AWS Nitro hypervisor; contrast with containers below |
 | **AWS Regions, AZs** | Deployed in `us-east-1`, default VPC subnet in one AZ |
 | **EC2** | `m7i-flex.large`, Ubuntu 24.04, encrypted 30 GB gp3 disk, IMDSv2 only |
-| **Security Groups** | `meridian-weather-sg`: only ports 22, 80, 8080 open |
+| **Security Groups** | `meridian-weather-sg`: 80 open, 8080 (Jenkins), 22 only from EC2 Instance Connect |
 | **S3** | `meridian-weather-artifacts-<account>` holds release bundles (private, public access blocked) |
 | **IAM** | Instance role with least privilege: SSM management + read-only on `releases/*` |
 | **Auto Scaling (concept)** | Kubernetes HorizontalPodAutoscaler scales backend pods 2→4 on CPU |
@@ -109,10 +109,9 @@ infra/scripts/bootstrap.sh      Server setup: Linux, Docker, k3s, registry, Jenk
 
 ## 4. Everyday operations
 
-**SSH in** (key pair `rizwan-key`):
-```bash
-ssh -i rizwan-key.pem ubuntu@52.205.53.77
-```
+**Open a terminal on the server:** AWS console → EC2 → Instances → `meridian-weather` →
+**Connect** → *EC2 Instance Connect* → **Connect**. Port 22 only accepts
+connections from AWS's EC2 Instance Connect service, not from the open internet.
 
 **Jenkins admin password:**
 ```bash
