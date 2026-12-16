@@ -1,0 +1,61 @@
+# Local / CI stack: MySQL + Laravel API + React/Nginx frontend.
+#   cp .env.docker.example .env.docker   (fill in secrets)
+#   docker compose --env-file .env.docker up -d --build
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-meridian_weather}
+      MYSQL_USER: ${DB_USERNAME:-meridian}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-meridian_pass}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_pass}
+    volumes:
+      - mysql_data:/var/lib/mysql          # Docker volume = persistent data
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ${REGISTRY:-meridian}/meridian-backend:${TAG:-latest}
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_NAME: "Meridian Weather"
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_KEY: ${APP_KEY:?APP_KEY is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-meridian_weather}
+      DB_USERNAME: ${DB_USERNAME:-meridian}
+      DB_PASSWORD: ${DB_PASSWORD:-meridian_pass}
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
+      FRONTEND_URL: ${APP_URL:-http://localhost:8080}
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@meridian.local}
+      MAIL_FROM_NAME: "Meridian Weather"
+
+  frontend:
+    image: ${REGISTRY:-meridian}/meridian-frontend:${TAG:-latest}
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+
+volumes:
+  mysql_data:

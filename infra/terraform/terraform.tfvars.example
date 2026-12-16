@@ -1,0 +1,7 @@
+# cp terraform.tfvars.example terraform.tfvars
+region        = "us-east-1"
+instance_type = "m7i-flex.large"
+key_name      = "rizwan-key"
+admin_cidr    = "0.0.0.0/0"   # tighten to "<your-ip>/32"
+repo_branch   = "devops"
+alarm_email   = ""

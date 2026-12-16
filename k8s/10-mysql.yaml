@@ -1,0 +1,64 @@
+# MySQL 8 with a PersistentVolumeClaim so data survives pod restarts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-data
+  namespace: meridian
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path        # k3s built-in provisioner (EBS-backed disk)
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: meridian
+  labels: { app: mysql, tier: database }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }        # a single writer must stop before the new one starts
+  selector:
+    matchLabels: { app: mysql }
+  template:
+    metadata:
+      labels: { app: mysql, tier: database }
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports: [{ containerPort: 3306, name: mysql }]
+          env:
+            - { name: MYSQL_DATABASE, valueFrom: { configMapKeyRef: { name: meridian-config, key: DB_DATABASE } } }
+            - { name: MYSQL_USER,     valueFrom: { configMapKeyRef: { name: meridian-config, key: DB_USERNAME } } }
+            - { name: MYSQL_PASSWORD, valueFrom: { secretKeyRef: { name: meridian-secrets, key: DB_PASSWORD } } }
+            - { name: MYSQL_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: meridian-secrets, key: DB_ROOT_PASSWORD } } }
+          args: ["--innodb-buffer-pool-size=256M"]
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/mysql }
+          readinessProbe:
+            exec: { command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""] }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            exec: { command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""] }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits:   { memory: 1Gi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: mysql-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: meridian
+spec:
+  type: ClusterIP
+  selector: { app: mysql }
+  ports: [{ port: 3306, targetPort: 3306 }]

@@ -1,0 +1,63 @@
+# Laravel API: 2 replicas behind a ClusterIP Service, autoscaled on CPU.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: meridian
+  labels: { app: backend, tier: api }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }   # zero-downtime deploys
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels: { app: backend, tier: api }
+    spec:
+      containers:
+        - name: backend
+          image: __REGISTRY__/meridian-backend:__TAG__
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 80, name: http }]
+          envFrom:
+            - configMapRef: { name: meridian-config }
+            - secretRef:    { name: meridian-secrets }
+          env:
+            - { name: RUN_MIGRATIONS, value: "false" }   # the migrate Job does this once
+          readinessProbe:
+            httpGet: { path: /up, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /up, port: http }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { cpu: 500m, memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: meridian
+spec:
+  type: ClusterIP
+  selector: { app: backend }
+  ports: [{ port: 80, targetPort: http }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+  namespace: meridian
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: backend }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

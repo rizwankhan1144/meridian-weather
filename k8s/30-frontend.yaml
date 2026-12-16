@@ -1,0 +1,62 @@
+# React app served by Nginx; Nginx also proxies /api to the backend Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: meridian
+  labels: { app: frontend, tier: web }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: frontend }
+  template:
+    metadata:
+      labels: { app: frontend, tier: web }
+    spec:
+      containers:
+        - name: frontend
+          image: __REGISTRY__/meridian-frontend:__TAG__
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 80, name: http }]
+          env:
+            - { name: BACKEND_URL, value: "http://backend.meridian.svc.cluster.local:80" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits:   { cpu: 250m, memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: meridian
+spec:
+  type: ClusterIP
+  selector: { app: frontend }
+  ports: [{ port: 80, targetPort: http }]
+---
+# Public entry point: k3s ships the Traefik ingress controller on port 80.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: meridian
+  namespace: meridian
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 80 } }

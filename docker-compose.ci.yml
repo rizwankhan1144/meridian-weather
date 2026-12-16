@@ -1,0 +1,16 @@
+# CI overlay used by Jenkins: isolated test stack + Selenium runner.
+services:
+  frontend:
+    ports: !override
+      - "${HTTP_PORT:-8081}:80"
+  selenium:
+    build: ./tests/selenium
+    depends_on:
+      - frontend
+    environment:
+      BASE_URL: http://frontend
+      DB_HOST: mysql
+      DB_DATABASE: ${DB_DATABASE:-meridian_weather}
+      DB_USERNAME: ${DB_USERNAME:-meridian}
+      DB_PASSWORD: ${DB_PASSWORD:-meridian_pass}
+    profiles: ["test"]

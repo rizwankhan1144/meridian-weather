@@ -1,0 +1,23 @@
+# Runs "php artisan migrate" once per deployment (Jenkins recreates it).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: meridian
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: __REGISTRY__/meridian-backend:__TAG__
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: meridian-config }
+            - secretRef:    { name: meridian-secrets }
+          env:
+            - { name: RUN_MIGRATIONS, value: "true" }
+          command: ["entrypoint.sh"]
+          args: ["echo", "migrations complete"]

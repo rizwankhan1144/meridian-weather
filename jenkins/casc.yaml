@@ -1,0 +1,64 @@
+# Jenkins Configuration as Code. ${VARS} come from the env file written by
+# infra/scripts/bootstrap.sh (/opt/meridian/secrets/jenkins.env).
+jenkins:
+  systemMessage: "Meridian Weather CI/CD - DevOps course project"
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: "PUBLIC_URL"
+            value: "${PUBLIC_URL}"
+          - key: "REGISTRY"
+            value: "localhost:5000"
+
+unclassified:
+  location:
+    url: "${JENKINS_URL}"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string: { scope: GLOBAL, id: "meridian-app-key",         secret: "${APP_KEY}",            description: "Laravel APP_KEY" }
+          - string: { scope: GLOBAL, id: "meridian-jwt-secret",      secret: "${JWT_SECRET}",         description: "JWT signing secret" }
+          - string: { scope: GLOBAL, id: "meridian-db-password",     secret: "${DB_PASSWORD}",        description: "MySQL app user password" }
+          - string: { scope: GLOBAL, id: "meridian-db-root-password",secret: "${DB_ROOT_PASSWORD}",   description: "MySQL root password" }
+          - string: { scope: GLOBAL, id: "openweather-api-key",      secret: "${OPENWEATHER_API_KEY}",description: "OpenWeather key ('none' = mock data)" }
+          - string: { scope: GLOBAL, id: "gmail-username",           secret: "${GMAIL_USERNAME}",     description: "Gmail address for SMTP ('none' = log codes)" }
+          - string: { scope: GLOBAL, id: "gmail-app-password",       secret: "${GMAIL_APP_PASSWORD}", description: "Gmail app password" }
+
+jobs:
+  - script: >
+      pipelineJob('meridian-weather') {
+        description('Build, test (API + Selenium) and deploy Meridian Weather to k3s')
+        properties {
+          pipelineTriggers {
+            triggers {
+              githubPush()
+              pollSCM { scmpoll_spec('H/2 * * * *') }
+            }
+          }
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url('${REPO_URL}') }
+                branch('*/${REPO_BRANCH}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(true)
+          }
+        }
+      }

@@ -1,0 +1,25 @@
+# Non-secret settings. Secrets (APP_KEY, JWT_SECRET, DB/Gmail passwords,
+# OpenWeather key) live in the "meridian-secrets" Secret, created by
+# Jenkins from its credential store - never committed to Git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: meridian-config
+  namespace: meridian
+data:
+  APP_NAME: "Meridian Weather"
+  APP_ENV: "production"
+  APP_DEBUG: "false"
+  APP_URL: "__APP_URL__"
+  FRONTEND_URL: "__APP_URL__"
+  LOG_CHANNEL: "stderr"
+  DB_CONNECTION: "mysql"
+  DB_HOST: "mysql"
+  DB_PORT: "3306"
+  DB_DATABASE: "meridian_weather"
+  DB_USERNAME: "meridian"
+  MAIL_MAILER: "__MAIL_MAILER__"
+  MAIL_HOST: "smtp.gmail.com"
+  MAIL_PORT: "587"
+  MAIL_ENCRYPTION: "tls"
+  MAIL_FROM_NAME: "Meridian Weather"
