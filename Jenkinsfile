@@ -101,7 +101,7 @@ EOF
           echo "Waiting for the test stack..."
           for i in $(seq 1 60); do
             curl -fs "http://localhost:$CI_PORT/healthz" >/dev/null && \
-            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$CI_PORT/api/profile)" = "401" ] && break
+            [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' http://localhost:$CI_PORT/api/profile)" = "401" ] && break
             sleep 3
           done
         '''

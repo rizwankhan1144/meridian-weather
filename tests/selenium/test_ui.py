@@ -46,7 +46,8 @@ def test_login_with_wrong_password_is_rejected(driver, base_url):
 def test_unknown_route_shows_not_found(driver, base_url):
     driver.get(base_url + "/this-page-does-not-exist")
     body = wait(driver).until(EC.presence_of_element_located((By.TAG_NAME, "body")))
-    assert "404" in body.text or "not found" in body.text.lower()
+    text = body.text.lower()
+    assert "doesn't exist" in text or "not found" in text or "404" in text
 
 
 def _verification_code(email):
@@ -101,7 +102,9 @@ def test_full_user_journey(driver, base_url):
         EC.presence_of_element_located((By.CSS_SELECTOR, "input[placeholder^='Search a city']"))
     )
     search.send_keys("Karachi")
-    search.submit()
-    wait(driver, 20).until(
-        EC.text_to_be_present_in_element((By.TAG_NAME, "h2"), "Karachi")
+    # Click the form's own button so React's onSubmit handler runs
+    search.find_element(By.XPATH, "./ancestor::form//button[@type='submit']").click()
+    card_title = wait(driver, 20).until(
+        EC.visibility_of_element_located((By.XPATH, "//h2[contains(., 'Karachi')]"))
     )
+    assert "Karachi" in card_title.text

@@ -4,6 +4,8 @@
 # -> Elastic IP -> CloudWatch alarms (CPU, auto-recover on status failure)
 # ---------------------------------------------------------------------------
 
+data "aws_caller_identity" "current" {}
+
 data "aws_vpc" "default" {
   default = true
 }
@@ -61,7 +63,8 @@ resource "aws_security_group" "app" {
 
 # ------------------------------------------------------------ IAM (SSM access)
 resource "aws_iam_role" "ec2" {
-  name = "meridian-weather-ec2-role"
+  name        = "meridian-weather-ec2-role"
+  description = "Meridian Weather EC2: SSM access + read release artifacts"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -75,6 +78,31 @@ resource "aws_iam_role" "ec2" {
 resource "aws_iam_role_policy_attachment" "ssm" {
   role       = aws_iam_role.ec2.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Release artifacts bucket (S3) - EC2 can read code/release bundles from it
+resource "aws_s3_bucket" "artifacts" {
+  bucket = "meridian-weather-artifacts-${data.aws_caller_identity.current.account_id}"
+}
+
+resource "aws_s3_bucket_public_access_block" "artifacts" {
+  bucket                  = aws_s3_bucket.artifacts.id
+  block_public_acls       = true
+  ignore_public_acls      = true
+  block_public_policy     = true
+  restrict_public_buckets = true
+}
+
+resource "aws_iam_role_policy" "read_artifacts" {
+  name = "read-release-artifacts"
+  role = aws_iam_role.ec2.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = ["s3:GetObject"], Resource = "${aws_s3_bucket.artifacts.arn}/releases/*" },
+      { Effect = "Allow", Action = ["s3:ListBucket"], Resource = aws_s3_bucket.artifacts.arn }
+    ]
+  })
 }
 
 resource "aws_iam_instance_profile" "ec2" {
@@ -106,6 +134,11 @@ resource "aws_instance" "app" {
 
   metadata_options {
     http_tokens = "required" # IMDSv2 only
+  }
+
+  # Changing user_data on an imported instance would force a replacement
+  lifecycle {
+    ignore_changes = [user_data, ami]
   }
 
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
