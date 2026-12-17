@@ -26,6 +26,7 @@
   until: sq_status.json is defined and sq_status.json.status == "UP"
   retries: 60
   delay: 10
+  check_mode: false   # read-only request: also run during --check
 
 - name: Read the saved SonarQube admin password (create one if missing)
   ansible.builtin.set_fact:
@@ -47,6 +48,7 @@
     force_basic_auth: true
     return_content: true
   register: default_login
+  check_mode: false
 
 - name: Replace the default admin password
   ansible.builtin.uri:
@@ -61,7 +63,7 @@
       previousPassword: admin
       password: "{{ sonar_admin_password }}"
     status_code: [200, 204]
-  when: default_login.json.valid | bool
+  when: default_login.json.valid | bool and not ansible_check_mode
   no_log: true
 
 - name: Create the SonarQube project
@@ -84,6 +86,7 @@
   register: has_token
   changed_when: false
   failed_when: false
+  check_mode: false
 
 - name: Generate an analysis token for Jenkins
   ansible.builtin.uri:
@@ -97,12 +100,12 @@
       name: "jenkins-{{ ansible_date_time.epoch }}"
       type: GLOBAL_ANALYSIS_TOKEN
   register: new_token
-  when: has_token.rc != 0
+  when: has_token.rc != 0 and not ansible_check_mode
   no_log: true
 
 - name: Save the token for Jenkins
   ansible.builtin.lineinfile:
     path: "{{ secrets_file }}"
     line: "SONAR_TOKEN={{ new_token.json.token }}"
-  when: has_token.rc != 0
+  when: has_token.rc != 0 and not ansible_check_mode
   no_log: true
