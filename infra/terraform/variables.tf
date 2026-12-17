@@ -11,9 +11,9 @@ variable "instance_type" {
 }
 
 variable "root_volume_gb" {
-  description = "Root EBS volume size (GB)"
+  description = "Root EBS volume size (GB). 50 GB fits Jenkins, SonarQube, Prometheus, k3s and the image registry"
   type        = number
-  default     = 30
+  default     = 50
 }
 
 variable "key_name" {
