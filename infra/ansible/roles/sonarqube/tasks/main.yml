@@ -29,7 +29,8 @@
 
 - name: Read the saved SonarQube admin password (create one if missing)
   ansible.builtin.set_fact:
-    sonar_admin_password: "{{ lookup('ansible.builtin.password', secrets_dir + '/sonarqube_admin_password', length=20, chars=['ascii_letters', 'digits']) }}"
+    # SonarQube requires 12+ chars with upper, lower, digit and special character
+    sonar_admin_password: "{{ lookup('ansible.builtin.password', secrets_dir + '/sonarqube_admin_password', length=20, chars=['ascii_letters', 'digits']) }}#Aa1"
 
 - name: Protect the SonarQube password file
   ansible.builtin.file:
