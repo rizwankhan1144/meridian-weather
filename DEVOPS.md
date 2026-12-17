@@ -173,10 +173,12 @@ For instant builds, add a GitHub webhook: *Settings → Webhooks →*
 ```bash
 cd infra/terraform
 cp terraform.tfvars.example terraform.tfvars
-terraform init
-./import-existing.sh      # adopt the resources that already exist
-terraform plan
+terraform init            # connects to the shared state in S3
+terraform plan            # -> "No changes. Your infrastructure matches the configuration."
 ```
+All 12 AWS resources are already imported; the state file lives at
+`s3://meridian-weather-artifacts-306180879040/terraform/meridian-weather.tfstate`
+(`import-existing.sh` is kept for reference only).
 On a brand-new account, skip the import and run `terraform apply` — it creates the same
 infrastructure from scratch and the EC2 `user_data` clones the repo and runs the bootstrap.
 `terraform destroy` removes everything.

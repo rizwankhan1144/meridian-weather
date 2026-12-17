@@ -135,6 +135,10 @@ resource "aws_instance" "app" {
     volume_type           = "gp3"
     encrypted             = true
     delete_on_termination = true
+    tags = {
+      Name    = "meridian-weather-root"
+      Project = "meridian-weather"
+    }
   }
 
   metadata_options {
