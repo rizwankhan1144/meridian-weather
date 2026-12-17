@@ -3,6 +3,12 @@
 alertmanager:
   enabled: false            # alerts are shown in Prometheus/Grafana; no mail routing needed
 
+defaultRules:
+  disabled:
+    Watchdog: true                                # "dead man's switch" for Alertmanager (not used)
+    InfoInhibitor: true
+    PrometheusNotConnectedToAlertmanagers: true
+
 # k3s runs these control-plane parts inside one binary; they expose no separate endpoints
 kubeControllerManager: { enabled: false }
 kubeScheduler: { enabled: false }

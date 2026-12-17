@@ -295,7 +295,9 @@ EOF
     success { echo "Deployed ${env.TAG} - live at ${env.PUBLIC_URL}" }
     failure { echo "Pipeline failed for ${env.TAG}. Check the stage logs above." }
     always  {
-      sh 'docker image prune -f --filter "until=72h" >/dev/null 2>&1 || true'
+      // Keep the 30 GB disk healthy: old images and build cache go after 24 hours
+      sh 'docker image prune -af --filter "until=24h" >/dev/null 2>&1 || true'
+      sh 'docker builder prune -af --filter "until=24h" >/dev/null 2>&1 || true'
       cleanWs(deleteDirs: true, notFailBuild: true)
     }
   }

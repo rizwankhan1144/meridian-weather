@@ -15,9 +15,16 @@
     state: started
     enabled: true
 
-- name: Remove unused Docker images older than 3 days (daily)
+- name: Remove unused Docker images and build cache older than 24 hours (daily)
   ansible.builtin.cron:
     name: docker-image-prune
     hour: "3"
     minute: "15"
-    job: "docker image prune -af --filter until=72h > /dev/null 2>&1"
+    job: "docker image prune -af --filter until=24h > /dev/null 2>&1; docker builder prune -af --filter until=24h > /dev/null 2>&1"
+
+- name: Remove unused Kubernetes (containerd) images (daily)
+  ansible.builtin.cron:
+    name: k3s-image-prune
+    hour: "3"
+    minute: "30"
+    job: "/usr/local/bin/k3s crictl rmi --prune > /dev/null 2>&1"

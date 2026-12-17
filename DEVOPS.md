@@ -7,6 +7,9 @@ is built, tested and deployed to AWS, and which DevOps course topic each part de
 |---|---|
 | **Live app** | http://52.205.53.77 |
 | **Jenkins** | http://52.205.53.77:8080 (user `admin`) |
+| **SonarQube** | http://52.205.53.77:9000 (user `admin`) |
+| **Grafana** | http://52.205.53.77:30300 (user `admin`) |
+| **Prometheus** | http://52.205.53.77:30900 |
 | **Region** | us-east-1 (N. Virginia) |
 | **Server** | EC2 `m7i-flex.large` (2 vCPU, 8 GB, free-tier eligible), Ubuntu 24.04 |
 
@@ -29,6 +32,11 @@ is built, tested and deployed to AWS, and which DevOps course topic each part de
 │  │                            Service mysql ─► 1× Pod  MySQL 8 ── PVC   │   │
 │  │  Job: migrate      CronJob: uptime-check (every 5 min)               │   │
 │  └──────────────────────────────────────────────────────────────────────┘   │
+│  ┌──────────── namespace: monitoring (Helm) ────────────────────────────┐   │
+│  │  Prometheus :30900   Grafana :30300   node-exporter                  │   │
+│  │  kube-state-metrics  blackbox-exporter (probes the app)  alert rules │   │
+│  └──────────────────────────────────────────────────────────────────────┘   │
+│  SonarQube container :9000 (installed and configured by Ansible)            │
 │                                                                             │
 │  Docker Engine ── Jenkins container (CI/CD)  ── local registry :5000        │
 │  Linux: group "devops", user "deployer", /opt/meridian (setgid 2775)        │
@@ -43,11 +51,14 @@ is built, tested and deployed to AWS, and which DevOps course topic each part de
 git push ─► Jenkins (polls every 2 min / GitHub webhook)
    1. Checkout            tag = <build>-<commit>
    2. Static checks       PHP lint · kubectl dry-run of manifests · compose config
-   3. Build images        docker build backend + frontend (multi-stage)
-   4. Test                docker compose test stack → 9 API smoke tests → 5 Selenium UI tests
-   5. Push images         localhost:5000/meridian-{backend,frontend}:<tag>
-   6. Deploy to k8s       Secret + ConfigMap → MySQL → migrate Job → rolling update
-   7. Monitor & verify    pods / HPA / kubectl top / events + live smoke test
+   3. SonarQube analysis  code quality + security hotspots; pipeline stops if the Quality Gate fails
+   4. Build images        docker build backend + frontend (multi-stage)
+   5. Security scan       Trivy: image vulnerabilities + Dockerfile/K8s/Terraform misconfigurations;
+                          pipeline stops on any CRITICAL vulnerability that has a fix
+   6. Test                docker compose test stack → 10 API smoke tests → 5 Selenium UI tests
+   7. Push images         localhost:5000/meridian-{backend,frontend}:<tag>
+   8. Deploy to k8s       Secret + ConfigMap → MySQL → migrate Job → rolling update
+   9. Monitor & verify    pods / HPA / kubectl top / events · Prometheus probe status · live smoke test
                           (automatic `kubectl rollout undo` if deploy or smoke test fails)
 ```
 
@@ -81,7 +92,10 @@ git push ─► Jenkins (polls every 2 min / GitHub webhook)
 | **Selenium in CI/CD** | `tests/selenium/test_ui.py`: headless Chromium, full register → verify → login → search journey |
 | **Deploy stage** | Rolling update with `maxUnavailable: 0` (zero downtime) + migration Job |
 | **Monitoring & operation** | Liveness/readiness probes, `uptime-check` CronJob, `kubectl top`, CloudWatch CPU alarm + EC2 auto-recover, automatic rollback |
-| **Terraform (IaC)** | `infra/terraform/` describes every AWS resource above |
+| **Configuration management (Ansible)** | `infra/ansible/site.yml`: roles `common` (packages, kernel settings, swap, auto security updates), `users`, `docker` (log rotation, image clean-up), `sonarqube` (container, admin password, project, Jenkins token) |
+| **Terraform (IaC)** | `infra/terraform/` describes every AWS resource above; state stored in S3 |
+| **Monitoring (Prometheus + Grafana)** | `infra/monitoring/`: kube-prometheus-stack via Helm, blackbox probes for the app, 7 custom alert rules, "Meridian Weather - Overview" Grafana dashboard |
+| **Security (SonarQube + Trivy)** | SonarQube Quality Gate and Trivy image/config scans run in every Jenkins build; Trivy reports are archived as build artifacts |
 
 ---
 
@@ -101,6 +115,9 @@ k8s/                            Namespace, ConfigMap, MySQL, backend+HPA, migrat
 jenkins/                        Jenkins image (Docker CLI, kubectl), plugins, JCasC config
 tests/api/smoke.sh              API smoke tests
 tests/selenium/                 Selenium test suite + its Docker image
+sonar-project.properties        SonarQube analysis settings
+infra/ansible/                  Ansible playbook + roles (server configuration, SonarQube)
+infra/monitoring/               Prometheus/Grafana Helm values, blackbox probes, alerts, dashboard
 infra/terraform/                AWS infrastructure as code
 infra/scripts/bootstrap.sh      Server setup: Linux, Docker, k3s, registry, Jenkins
 ```
@@ -124,6 +141,14 @@ kubectl -n meridian get pods,svc,ingress,hpa
 kubectl -n meridian logs deploy/backend --tail=50
 kubectl -n meridian top pods
 kubectl -n meridian get jobs        # uptime-check history
+```
+
+**Monitoring and security dashboards:**
+```bash
+sudo grep GRAFANA_ADMIN_PASSWORD /opt/meridian/secrets/jenkins.env          # Grafana (admin)
+echo "$(sudo cat /opt/meridian/secrets/sonarqube_admin_password)#Aa1"       # SonarQube (admin)
+cd /opt/meridian/app/infra/ansible && sudo ansible-playbook site.yml         # re-apply server config
+sudo bash /opt/meridian/app/infra/monitoring/install.sh                      # re-apply monitoring
 ```
 
 **Read an e-mail verification code** (while Gmail SMTP is not configured, codes go to the log):
