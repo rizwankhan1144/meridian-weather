@@ -19,6 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             \Illuminate\Http\Middleware\HandleCors::class,
         ]);
+
+        // There is no web "login" route: API guests get a JSON 401 instead of
+        // a redirect (which crashed with "Route [login] not defined").
+        $middleware->redirectGuestsTo(fn ($request) => $request->is('api/*') ? null : '/login');
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Every API route should hand back JSON, never Laravel's default

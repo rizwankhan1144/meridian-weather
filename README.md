@@ -33,7 +33,7 @@ A full-stack weather application built with **Laravel 11** (REST API + JWT Auth)
 
 ## Prerequisites
 
-- **Backend:** PHP 8.2+, Composer 2+ (for Laravel 11)
+- **Backend:** PHP 8.4+, Composer 2+ (for Laravel 11; the locked Symfony 8 packages need PHP 8.4)
 - **Frontend:** Node.js 20+ (for React 19)
 - **Database:** MySQL 8+
 - **API:** Free [OpenWeather API key](https://openweathermap.org/api) (Current Weather Data)

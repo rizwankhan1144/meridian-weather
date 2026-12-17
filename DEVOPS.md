@@ -193,16 +193,16 @@ open http://localhost:8080
 
 ---
 
-## 8. Findings in the application code (not changed)
+## 8. Application fixes made during the deployment
 
-- **Verification code leak:** `POST /api/register` returns the user record including
-  `verification_code`, so anyone can verify any e-mail without the inbox. Fix: add
-  `'verification_code'` to `$hidden` in `app/Models/User.php`.
-- **500 instead of 401 without `Accept: application/json`:** protected routes try to redirect
-  to a `login` route that doesn't exist. The React app always sends the header, so users
-  are not affected. Fix: `$middleware->redirectGuestsTo(fn () => null);` in `bootstrap/app.php`.
-- **PHP version:** `composer.lock` pins Symfony 8 packages that need **PHP 8.4**
-  (README says 8.2). The Docker image uses PHP 8.4.
+- **Verification code leak (security):** `POST /api/register` returned the user's
+  `verification_code`, so anyone could verify any e-mail without the inbox. Fixed by adding it to
+  `$hidden` in `app/Models/User.php`.
+- **500 instead of 401:** protected routes tried to redirect guests to a `login` route that
+  doesn't exist when the request had no `Accept: application/json` header. Fixed with
+  `redirectGuestsTo()` in `bootstrap/app.php`; covered by a new smoke test.
+- **PHP version:** `composer.lock` pins Symfony 8 packages that need **PHP 8.4**; README updated,
+  and the Docker image uses PHP 8.4.
 
 ## 9. Cost & clean-up
 
