@@ -1,0 +1,13 @@
+# ---------------------------------------------------------------------------
+# Meridian Weather - server configuration (Ansible)
+#   ansible-playbook site.yml            # apply
+#   ansible-playbook site.yml --check    # dry run: show what would change
+# ---------------------------------------------------------------------------
+- name: Configure the Meridian Weather server
+  hosts: meridian
+  become: true
+  roles:
+    - common      # packages, kernel settings, swap, automatic security updates
+    - users       # devops group, deployer user, folder permissions
+    - docker      # Docker Engine service + log rotation
+    - sonarqube   # SonarQube code-quality server + Jenkins token

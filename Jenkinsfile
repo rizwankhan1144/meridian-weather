@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
 // Meridian Weather - Jenkins CI/CD pipeline
 //
-//   Checkout -> Static checks -> Build images -> Test (API + Selenium)
-//            -> Push -> Deploy to Kubernetes (k3s) -> Monitor & verify
+//   Checkout -> Static checks -> SonarQube analysis (Quality Gate)
+//            -> Build images -> Security scan (Trivy) -> Test (API + Selenium)
+//            -> Push -> Deploy to Kubernetes (k3s) -> Monitor & verify (Prometheus)
 //
 // Runs on the Jenkins controller set up by infra/scripts/bootstrap.sh, which
 // has the Docker CLI, Docker Compose and kubectl. Secrets come from Jenkins
@@ -69,6 +70,21 @@ pipeline {
       }
     }
 
+    stage('SonarQube analysis') {
+      steps {
+        withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+          // Scans the code and waits for the Quality Gate; a failed gate stops the pipeline
+          sh '''
+            docker run --rm --network host -e SONAR_TOKEN -v "$WORKSPACE:/usr/src" \
+              sonarsource/sonar-scanner-cli:latest \
+              -Dsonar.host.url=http://localhost:9000 \
+              -Dsonar.projectVersion="$TAG" \
+              -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
+          '''
+        }
+      }
+    }
+
     stage('Build images') {
       steps {
         sh '''
@@ -76,6 +92,37 @@ pipeline {
           docker build -t "$REGISTRY/meridian-frontend:$TAG" -t "$REGISTRY/meridian-frontend:latest" frontend
           docker images | grep meridian- | head -6
         '''
+      }
+    }
+
+    stage('Security scan (Trivy)') {
+      steps {
+        sh '''
+          mkdir -p reports
+          TRIVY="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ -v $WORKSPACE:/src aquasec/trivy:latest"
+
+          for img in meridian-backend meridian-frontend; do
+            echo "=== Vulnerabilities in $img:$TAG (HIGH + CRITICAL) ==="
+            $TRIVY image --quiet --scanners vuln --severity HIGH,CRITICAL \
+              --format table --output "/src/reports/trivy-$img.txt" "$REGISTRY/$img:$TAG"
+            grep -A12 "Report Summary" "reports/trivy-$img.txt" || head -30 "reports/trivy-$img.txt"
+          done
+
+          echo "=== Misconfigurations in Dockerfiles and Kubernetes manifests ==="
+          $TRIVY config --quiet --severity HIGH,CRITICAL --format table \
+            --output /src/reports/trivy-config.txt /src
+          grep -E "Failures:|^Tests:" reports/trivy-config.txt | head -20 || true
+
+          echo "=== Security gate: no CRITICAL vulnerability that already has a fix ==="
+          for img in meridian-backend meridian-frontend; do
+            $TRIVY image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed \
+              --exit-code 1 "$REGISTRY/$img:$TAG"
+          done
+          echo "Security gate passed"
+        '''
+      }
+      post {
+        always { archiveArtifacts artifacts: 'reports/trivy-*.txt', allowEmptyArchive: true }
       }
     }
 
@@ -215,6 +262,15 @@ EOF
           echo "=== Autoscaler ==="; kubectl -n "$NAMESPACE" get hpa
           echo "=== Resource usage ==="; kubectl -n "$NAMESPACE" top pods || echo "(metrics warming up)"
           echo "=== Recent events ==="; kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -10
+        '''
+        // Prometheus: are the blackbox probes for the app reporting UP?
+        sh '''
+          HOST=$(hostname -I | awk '{print $1}')
+          echo "=== Prometheus probe_success (1 = up) ==="
+          curl -s "http://$HOST:30900/api/v1/query?query=probe_success" \
+            | grep -oE '"instance":"[^"]+"|"value":\\[[^]]+\\]' | paste - - || echo "(Prometheus not reachable)"
+          echo "=== Active alerts ==="
+          curl -s "http://$HOST:30900/api/v1/alerts" | grep -oE '"alertname":"[^"]+"|"state":"[^"]+"' | paste - - || true
         '''
         // Production smoke test through the Traefik ingress on port 80
         sh '''

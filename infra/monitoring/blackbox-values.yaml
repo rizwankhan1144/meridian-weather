@@ -1,0 +1,17 @@
+# Blackbox exporter: probes the application from inside the cluster (and the public URL)
+serviceMonitor:
+  enabled: true
+  defaults:
+    interval: 30s
+    scrapeTimeout: 10s
+    module: http_2xx
+  targets:
+    - name: meridian-frontend
+      url: http://frontend.meridian.svc.cluster.local/healthz
+    - name: meridian-backend
+      url: http://backend.meridian.svc.cluster.local/up
+    - name: meridian-public-url
+      url: http://52.205.53.77/
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 64Mi }

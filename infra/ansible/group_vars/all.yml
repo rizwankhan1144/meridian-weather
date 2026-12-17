@@ -1,0 +1,32 @@
+base_dir: /opt/meridian
+secrets_dir: /opt/meridian/secrets
+secrets_file: /opt/meridian/secrets/jenkins.env
+
+devops_group: devops
+deploy_user: deployer
+admin_users: [ubuntu]
+
+base_packages:
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - openssl
+  - unzip
+  - htop
+  - tree
+  - python3-docker
+  - unattended-upgrades
+
+sysctl_settings:
+  vm.max_map_count: 1048576     # required by SonarQube's Elasticsearch
+  fs.file-max: 131072
+  vm.swappiness: 10
+
+swap_size_mb: 2048
+
+sonarqube_image: sonarqube:community
+sonarqube_port: 9000
+sonarqube_url: "http://localhost:9000"
+sonarqube_project_key: meridian-weather
+sonarqube_project_name: Meridian Weather

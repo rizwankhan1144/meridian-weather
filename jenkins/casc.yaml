@@ -36,6 +36,7 @@ credentials:
           - string: { scope: GLOBAL, id: "openweather-api-key",      secret: "${OPENWEATHER_API_KEY}",description: "OpenWeather key ('none' = mock data)" }
           - string: { scope: GLOBAL, id: "gmail-username",           secret: "${GMAIL_USERNAME}",     description: "Gmail address for SMTP ('none' = log codes)" }
           - string: { scope: GLOBAL, id: "gmail-app-password",       secret: "${GMAIL_APP_PASSWORD}", description: "Gmail app password" }
+          - string: { scope: GLOBAL, id: "sonar-token",              secret: "${SONAR_TOKEN}",        description: "SonarQube analysis token" }
 
 jobs:
   - script: >

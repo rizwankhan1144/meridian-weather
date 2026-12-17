@@ -1,0 +1,23 @@
+- name: Docker log rotation (stop container logs filling the disk)
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "10m", "max-file": "3" }
+      }
+    mode: "0644"
+  notify: Restart docker
+
+- name: Docker service running and enabled at boot
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Remove unused Docker images older than 3 days (daily)
+  ansible.builtin.cron:
+    name: docker-image-prune
+    hour: "3"
+    minute: "15"
+    job: "docker image prune -af --filter until=72h > /dev/null 2>&1"

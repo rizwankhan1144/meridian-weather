@@ -2,9 +2,10 @@
 # ---------------------------------------------------------------------------
 # Meridian Weather - EC2 bootstrap (Ubuntu 24.04)
 # Called from EC2 user_data. Idempotent: safe to re-run.
-#   1. Linux users, groups, permissions     4. Local Docker registry
-#   2. Docker Engine + Compose              5. Jenkins (Docker container, JCasC)
-#   3. k3s Kubernetes                       6. First pipeline run
+#   1. Linux users, groups, permissions     5. Ansible (config + SonarQube)
+#   2. Docker Engine + Compose              6. Prometheus + Grafana (Helm)
+#   3. k3s Kubernetes                       7. Jenkins (Docker container, JCasC)
+#   4. Local Docker registry                8. First pipeline run
 # Usage: bootstrap.sh <repo_url> <branch> <public_url>
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -116,7 +117,16 @@ REPO_URL=$REPO_URL
 REPO_BRANCH=$BRANCH
 ENV
 
-# ---------------------------------------------------------------- 7. Jenkins
+# ---------------------------------------------------------------- 7. Ansible
+log "Ansible: server configuration + SonarQube"
+apt-get install -y ansible python3-docker
+(cd "$APP_DIR/infra/ansible" && ansible-playbook site.yml)
+
+# ---------------------------------------------------------------- 8. Monitoring
+log "Prometheus + Grafana (Helm)"
+bash "$APP_DIR/infra/monitoring/install.sh"
+
+# ---------------------------------------------------------------- 9. Jenkins
 log "Building and starting Jenkins"
 mkdir -p /var/jenkins_home/.kube
 cp /etc/rancher/k3s/k3s.yaml /var/jenkins_home/.kube/config
@@ -155,7 +165,7 @@ for i in $(seq 1 60); do
   curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/login | grep -q 200 && break; sleep 5
 done
 
-# ---------------------------------------------------------------- 8. First build
+# ---------------------------------------------------------------- 10. First build
 log "Triggering the first pipeline run"
 PASS=$(grep ^JENKINS_ADMIN_PASSWORD= "$SECRETS/jenkins.env" | cut -d= -f2-)
 JAR=$(mktemp)
@@ -169,5 +179,5 @@ for i in $(seq 1 30); do
 done
 rm -f "$JAR"
 
-log "Bootstrap complete. App: $PUBLIC_URL  Jenkins: $PUBLIC_URL:8080"
+log "Bootstrap complete. App: $PUBLIC_URL  Jenkins: $PUBLIC_URL:8080  SonarQube: $PUBLIC_URL:9000  Grafana: $PUBLIC_URL:30300  Prometheus: $PUBLIC_URL:30900"
 touch $BASE/.bootstrap-done

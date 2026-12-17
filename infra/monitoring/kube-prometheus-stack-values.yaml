@@ -1,0 +1,52 @@
+# Prometheus + Grafana for the k3s cluster (Helm chart: prometheus-community/kube-prometheus-stack)
+
+alertmanager:
+  enabled: false            # alerts are shown in Prometheus/Grafana; no mail routing needed
+
+# k3s runs these control-plane parts inside one binary; they expose no separate endpoints
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30900
+  prometheusSpec:
+    retention: 7d
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    # pick up ServiceMonitors, Probes and rules from every namespace/release
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { memory: 1200Mi }
+
+grafana:
+  adminUser: admin
+  # adminPassword is passed by install.sh from the secrets file
+  service:
+    type: NodePort
+    nodePort: 30300
+  defaultDashboardsTimezone: Asia/Karachi
+  grafana.ini:
+    users:
+      default_theme: light
+    analytics:
+      check_for_updates: false
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+
+prometheusOperator:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }

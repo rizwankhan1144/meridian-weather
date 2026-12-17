@@ -49,6 +49,27 @@ resource "aws_security_group" "app" {
     cidr_blocks = [var.admin_cidr]
   }
   ingress {
+    description = "SonarQube"
+    from_port   = 9000
+    to_port     = 9000
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  ingress {
+    description = "Grafana (Kubernetes NodePort)"
+    from_port   = 30300
+    to_port     = 30300
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  ingress {
+    description = "Prometheus (Kubernetes NodePort)"
+    from_port   = 30900
+    to_port     = 30900
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  ingress {
     description     = "SSH only via EC2 Instance Connect (AWS console)"
     from_port       = 22
     to_port         = 22

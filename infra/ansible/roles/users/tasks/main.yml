@@ -1,0 +1,42 @@
+- name: Create the devops group
+  ansible.builtin.group:
+    name: "{{ devops_group }}"
+    state: present
+
+- name: Create the deployment user
+  ansible.builtin.user:
+    name: "{{ deploy_user }}"
+    comment: Deployment user
+    shell: /bin/bash
+    groups: ["{{ devops_group }}", docker]
+    append: true
+
+- name: Add admin users to the devops and docker groups
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: ["{{ devops_group }}", docker]
+    append: true
+  loop: "{{ admin_users }}"
+
+- name: Project folder (setgid - new files inherit the devops group)
+  ansible.builtin.file:
+    path: "{{ base_dir }}"
+    state: directory
+    owner: root
+    group: "{{ devops_group }}"
+    mode: "2775"
+
+- name: Secrets folder (root read/write, devops read, others nothing)
+  ansible.builtin.file:
+    path: "{{ secrets_dir }}"
+    state: directory
+    owner: root
+    group: "{{ devops_group }}"
+    mode: "0750"
+
+- name: Protect the secrets file
+  ansible.builtin.file:
+    path: "{{ secrets_file }}"
+    owner: root
+    group: "{{ devops_group }}"
+    mode: "0640"
