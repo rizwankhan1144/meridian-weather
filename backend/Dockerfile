@@ -15,11 +15,15 @@ RUN rm -f bootstrap/cache/*.php \
 FROM php:8.4-apache
 LABEL org.opencontainers.image.title="meridian-backend"
 
+# "apt-get upgrade" pulls the latest Debian security fixes (Trivy gate);
+# linux-libc-dev (kernel headers) is only needed to compile extensions, so it is removed.
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends libzip-dev unzip curl \
  && docker-php-ext-install pdo_mysql zip opcache \
  && a2enmod rewrite headers \
  && rm -rf /var/lib/apt/lists/*
+RUN dpkg -s linux-libc-dev >/dev/null 2>&1 && apt-get purge -y linux-libc-dev libc6-dev || true
 
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
